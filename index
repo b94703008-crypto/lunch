@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>今日午餐AI推薦</title>
+
+<style>
+body{
+    font-family:Arial, sans-serif;
+    background:#f5f6fa;
+    max-width:800px;
+    margin:auto;
+    padding:20px;
+}
+
+.card{
+    background:white;
+    border-radius:10px;
+    padding:20px;
+    margin-top:20px;
+    box-shadow:0 0 10px rgba(0,0,0,.1);
+}
+
+input{
+    width:100%;
+    padding:10px;
+    font-size:18px;
+    margin-top:10px;
+}
+
+button{
+    margin-top:15px;
+    padding:12px 20px;
+    border:none;
+    background:#0066cc;
+    color:white;
+    cursor:pointer;
+    border-radius:8px;
+    font-size:16px;
+}
+
+.restaurant{
+    margin:10px 0;
+    padding:10px;
+    border:1px solid #ddd;
+    border-radius:8px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🍱 今日午餐AI推薦</h1>
+
+<div class="card">
+
+<label>今天股票操作賺賠金額（元）</label>
+<input type="number" id="profit" placeholder="例如 5000 或 -1200">
+
+<button onclick="recommendLunch()">
+開始推薦
+</button>
+
+</div>
+
+<div id="result"></div>
+
+<script>
+
+// 重慶南路一段2號附近餐廳
+const restaurants = [
+
+{
+name:"劉山東牛肉麵",
+budget:200,
+distance:200,
+type:"牛肉麵"
+},
+{
+name:"添好運 台北站前店",
+budget:400,
+distance:300,
+type:"港點"
+},
+{
+name:"Subway 重慶南店",
+budget:180,
+distance:150,
+type:"輕食"
+},
+{
+name:"吉野家館前店",
+budget:150,
+distance:250,
+type:"丼飯"
+},
+{
+name:"欣葉日本料理",
+budget:900,
+distance:600,
+type:"日式"
+},
+{
+name:"君品酒店頤宮",
+budget:2500,
+distance:700,
+type:"米其林"
+},
+{
+name:"王品牛排",
+budget:1500,
+distance:600,
+type:"牛排"
+},
+{
+name:"陶板屋",
+budget:700,
+distance:500,
+type:"套餐"
+}
+];
+
+async function getWeather(){
+
+try{
+
+const position = await new Promise((resolve,reject)=>{
+navigator.geolocation.getCurrentPosition(resolve,reject);
+});
+
+const lat = position.coords.latitude;
+const lon = position.coords.longitude;
+
+const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,precipitation`;
+
+const res = await fetch(url);
+const data = await res.json();
+
+return {
+temp:data.current.temperature_2m,
+rain:data.current.precipitation
+};
+
+}catch(e){
+
+return {
+temp:28,
+rain:0
+};
+
+}
+}
+
+async function recommendLunch(){
+
+const pnl = Number(document.getElementById('profit').value);
+
+const resultDiv = document.getElementById('result');
+
+if(isNaN(pnl)){
+resultDiv.innerHTML="<div class='card'>請輸入金額</div>";
+return;
+}
+
+// 賠太多
+if(pnl < -3000){
+resultDiv.innerHTML=`
+<div class="card">
+<h2>😭 沒錢吃飯了</h2>
+<p>今天先忍一下，回家泡麵比較安全。</p>
+</div>
+`;
+return;
+}
+
+const weather = await getWeather();
+
+let budget;
+
+if(pnl >= 10000){
+budget = 2000;
+}
+else if(pnl >= 3000){
+budget = 800;
+}
+else if(pnl >= 0){
+budget = 400;
+}
+else if(pnl >= -1000){
+budget = 200;
+}
+else{
+budget = 120;
+}
+
+// 天氣決定步行距離
+let maxDistance;
+
+if(weather.rain > 0){
+maxDistance = 300;
+}
+else if(weather.temp >= 32){
+maxDistance = 300;
+}
+else{
+maxDistance = 1000;
+}
+
+const candidates = restaurants.filter(r =>
+r.budget <= budget &&
+r.distance <= maxDistance
+);
+
+let html = `
+<div class="card">
+
+<h2>今日結果</h2>
+
+<p>📈 股票損益：${pnl.toLocaleString()} 元</p>
+
+<p>💰 午餐預算：${budget} 元</p>
+
+<p>🌡️ 氣溫：${weather.temp} °C</p>
+
+<p>🌧️ 降雨量：${weather.rain}</p>
+
+<hr>
+
+<h3>推薦餐廳</h3>
+`;
+
+if(candidates.length===0){
+
+html += `
+<p>沒有符合預算的餐廳</p>
+`;
+
+}else{
+
+candidates.forEach(r=>{
+
+html += `
+<div class="restaurant">
+
+<b>${r.name}</b><br>
+
+類型：${r.type}<br>
+
+預算：約 ${r.budget} 元<br>
+
+距離：約 ${r.distance} 公尺
+
+</div>
+`;
+});
+
+}
+
+html += "</div>";
+
+resultDiv.innerHTML = html;
+}
+</script>
+
+</body>
+</html>
